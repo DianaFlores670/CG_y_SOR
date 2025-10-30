@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Método del Gradiente Conjugado 🌿</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<style>
+  body {
+    font-family: "Poppins", sans-serif;
+    background: linear-gradient(135deg, #e8f5e9, #e0f7fa);
+    margin: 0;
+    color: #333;
+  }
+  header {
+    background: #00695c;
+    color: white;
+    text-align: center;
+    padding: 20px;
+    font-size: 1.6rem;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+  .container {
+    background: white;
+    margin-top: 40px;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.1);
+  }
+  textarea, input {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    padding: 10px;
+    font-size: 1rem;
+  }
+  label {
+    font-weight: 600;
+    color: #00695c;
+    margin-top: 10px;
+  }
+  button {
+    background-color: #00695c;
+    color: white;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+  button:hover {
+    background-color: #004d40;
+    transform: scale(1.05);
+  }
+  pre {
+    background: #f1f8e9;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 5px solid #2e7d32;
+    overflow-x: auto;
+  }
+  #plot3d, #plotError {
+    width: 100%;
+    height: 500px;
+  }
+  footer {
+    text-align: center;
+    background: #004d40;
+    color: white;
+    padding: 10px;
+    margin-top: 40px;
+    font-size: 0.9rem;
+  }
+</style>
+</head>
+
+<body>
+<header>🌎 Método del Gradiente Conjugado — Mezcla de contaminantes en un río</header>
+
+<div class="container">
+  <h3 class="text-success mb-3"><i class="bi bi-calculator"></i> Parámetros del Sistema</h3>
+
+  <div class="row g-3">
+    <div class="col-md-4">
+      <label for="size">Tamaño de la matriz A (n x n):</label>
+      <input id="size" type="number" class="form-control" value="5" min="2" max="10" onchange="generarCampos()">
+    </div>
+    <div class="col-md-4">
+      <label for="tolerance">Tolerancia:</label>
+      <input id="tolerance" type="number" step="any" class="form-control" value="1e-6">
+    </div>
+    <div class="col-md-4">
+      <label for="maxIter">Máx. iteraciones (0 = automático):</label>
+      <input id="maxIter" type="number" class="form-control" value="0">
+    </div>
+  </div>
+
+  <hr class="my-4">
+
+  <h5 class="text-success"><i class="bi bi-grid-1x2"></i> Matriz A</h5>
+  <div id="matrizContainer" class="mb-3"></div>
+
+  <h5 class="text-success"><i class="bi bi-vector-pen"></i> Vector b</h5>
+  <div id="vectorContainer" class="mb-4"></div>
+
+  <div class="text-center">
+    <button onclick="resolverSistema()" class="btn btn-success px-4"><i class="bi bi-play-fill"></i> Resolver y Graficar</button>
+  </div>
+
+  <hr class="my-4">
+
+  <h4 class="text-success"><i class="bi bi-bar-chart"></i> Resultados</h4>
+  <pre id="output"></pre>
+
+  <h4 class="text-success mt-4"><i class="bi bi-graph-up"></i> Convergencia del Error</h4>
+  <div id="plotError"></div>
+
+  <h4 class="text-success mt-4"><i class="bi bi-cube"></i> Evolución de (x₁, x₂, x₃) en 3D</h4>
+  <div id="plot3d"></div>
+</div>
+
+<footer>© 2025 - Método CG | Desarrollado por Diana Flores 🌱</footer>
+
+<script>
+function generarCampos() {
+  const n = parseInt(document.getElementById("size").value);
+  const matrizContainer = document.getElementById("matrizContainer");
+  const vectorContainer = document.getElementById("vectorContainer");
+
+  matrizContainer.innerHTML = "";
+  vectorContainer.innerHTML = "";
+
+  const matrizDefecto = [
+    [4, -1, 0, 0, 0],
+    [-1, 4, -1, 0, 0],
+    [0, -1, 4, -1, 0],
+    [0, 0, -1, 4, -1],
+    [0, 0, 0, -1, 4]
+  ];
+
+  const vectorDefecto = [84.6, 47.15, 44, 47.15, 84.6];
+
+  for (let i = 0; i < n; i++) {
+    let fila = document.createElement("div");
+    fila.classList.add("mb-2");
+    for (let j = 0; j < n; j++) {
+      const input = document.createElement("input");
+      input.type = "number";
+      input.step = "any";
+      input.className = "form-control d-inline-block";
+      input.style.width = "70px";
+      input.value = matrizDefecto[i] && matrizDefecto[i][j] !== undefined ? matrizDefecto[i][j] : 0;
+      fila.appendChild(input);
+    }
+    matrizContainer.appendChild(fila);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.step = "any";
+    input.className = "form-control mb-1";
+    input.style.width = "120px";
+    input.value = vectorDefecto[i] !== undefined ? vectorDefecto[i] : 0;
+    vectorContainer.appendChild(input);
+  }
+}
+
+function resolverSistema() {
+  const n = parseInt(document.getElementById("size").value);
+  const tol = parseFloat(document.getElementById("tolerance").value);
+  let maxIter = parseInt(document.getElementById("maxIter").value);
+  if (maxIter === 0) maxIter = n * 10;
+
+  const filas = document.querySelectorAll("#matrizContainer div");
+  const A = Array.from(filas, fila =>
+    Array.from(fila.querySelectorAll("input"), input => parseFloat(input.value))
+  );
+  const b = Array.from(document.querySelectorAll("#vectorContainer input"), input => parseFloat(input.value));
+
+  let x = Array(n).fill(0);
+  let r = numericSub(b, matVecMul(A, x));
+  let p = [...r];
+  let rs_old = dot(r, r);
+  const iteraciones = [];
+  const errores = [];
+  const xHist = Array.from({ length: n }, () => []);
+
+  let salida = "Iter\tα\t\tβ\t\t||r||\t\tx\n";
+  salida += "-------------------------------------------------------------\n";
+
+  for (let i = 0; i < maxIter; i++) {
+    const Ap = matVecMul(A, p);
+    const alpha = rs_old / dot(p, Ap);
+    x = vecAdd(x, scalarMul(p, alpha));
+    r = vecSub(r, scalarMul(Ap, alpha));
+    const rs_new = dot(r, r);
+    const residuo = Math.sqrt(rs_new);
+    const beta = rs_new / rs_old;
+    salida += `${i+1}\t${alpha.toFixed(6)}\t${beta.toFixed(6)}\t${residuo.toExponential(3)}\t[${x.map(v=>v.toFixed(6)).join(", ")}]\n`;
+    
+    iteraciones.push(i+1);
+    errores.push(residuo);
+    x.forEach((val, idx) => xHist[idx].push(val));
+
+    if (residuo < tol) {
+      salida += `\n✅ Convergencia alcanzada después de ${i+1} iteraciones.\n`;
+      break;
+    }
+
+    p = vecAdd(r, scalarMul(p, beta));
+    rs_old = rs_new;
+  }
+
+  document.getElementById("output").textContent = salida;
+
+  const traceErr = {
+    x: iteraciones, y: errores,
+    type: 'scatter', mode: 'lines+markers',
+    marker: { color: '#00695c', size: 8 },
+    line: { color: '#004d40', width: 3 },
+    name: 'Error residual'
+  };
+  const layoutErr = {
+    title: 'Convergencia del Método del Gradiente Conjugado',
+    xaxis: { title: 'Iteraciones' },
+    yaxis: { title: 'Error residual', type: 'log' },
+    plot_bgcolor: '#e8f5e9',
+    paper_bgcolor: '#ffffff'
+  };
+  Plotly.newPlot('plotError', [traceErr], layoutErr);
+
+  if (n >= 3) {
+    const trace3D = {
+      x: xHist[0], y: xHist[1], z: xHist[2],
+      mode: 'lines+markers',
+      type: 'scatter3d',
+      marker: { size: 5, color: '#388e3c' },
+      line: { color: '#2e7d32', width: 4 },
+      name: 'Trayectoria de (x₁, x₂, x₃)'
+    };
+    const layout3D = {
+      title: 'Evolución de las Variables (x₁, x₂, x₃)',
+      scene: {
+        xaxis: { title: 'x₁' },
+        yaxis: { title: 'x₂' },
+        zaxis: { title: 'x₃' },
+        bgcolor: '#f1f8e9'
+      }
+    };
+    Plotly.newPlot('plot3d', [trace3D], layout3D);
+  } else {
+    document.getElementById("plot3d").innerHTML = "<p class='text-center text-muted'>⚠ Se requiere una matriz de al menos 3x3 para visualizar en 3D.</p>";
+  }
+}
+
+// ---- Funciones auxiliares ----
+function dot(v1, v2) { return v1.reduce((s, v, i) => s + v*v2[i], 0); }
+function scalarMul(v, c) { return v.map(x => x * c); }
+function vecAdd(v1, v2) { return v1.map((x, i) => x + v2[i]); }
+function vecSub(v1, v2) { return v1.map((x, i) => x - v2[i]); }
+function matVecMul(A, x) { return A.map(row => row.reduce((sum, val, j) => sum + val*x[j], 0)); }
+function numericSub(a,b){ return a.map((v,i)=>v-b[i]); }
+
+window.onload = generarCampos;
+</script>
+  
+</body>
+</html>
